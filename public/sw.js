@@ -1,7 +1,9 @@
-const CACHE_NAME = 'isyp-v1';
+const CACHE_NAME = 'isyp-v2';
 const STATIC_ASSETS = [
   '/',
   '/manifest.webmanifest',
+  '/images/icon-192.png',
+  '/images/icon-512.png',
   '/images/avatar_maya.jpg',
   '/images/avatar_dad.jpg',
   '/images/avatar_lily.jpg',

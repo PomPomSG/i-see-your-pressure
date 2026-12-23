@@ -1,24 +1,38 @@
 {
+  "id": "/",
   "name": "I See Your Pressure",
   "short_name": "Your Pressure",
   "description": "A warm, playful family blood pressure recording app for women, dads, and children.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#FFF8F7",
   "theme_color": "#AC283C",
   "icons": [
     {
-      "src": "/images/mascot_heart.jpg",
+      "src": "/images/icon-192.png",
       "sizes": "192x192",
-      "type": "image/jpeg",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "/images/mascot_heart.jpg",
+      "src": "/images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/images/icon-512.png",
       "sizes": "512x512",
-      "type": "image/jpeg",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
