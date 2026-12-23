@@ -11,8 +11,8 @@ export interface OcrExtractionResult {
  */
 export async function compressImageToDataUrl(
   source: HTMLImageElement | HTMLCanvasElement | HTMLVideoElement,
-  maxWidth = 720,
-  quality = 0.78
+  maxWidth = 960,
+  quality = 0.82
 ): Promise<string> {
   const srcW =
     source instanceof HTMLVideoElement ? source.videoWidth : source.width;
@@ -32,9 +32,15 @@ export async function compressImageToDataUrl(
 }
 
 /**
- * Convert an image Data URL into a high-contrast grayscale canvas to improve LCD OCR accuracy.
+ * Crop & preprocess a blood pressure monitor photo for 7-segment LCD OCR:
+ * 1) Crop the center LCD region (removing surrounding labels/bezel clutter)
+ * 2) Grayscale + local adaptive thresholding (converts dark LCD segments to pure black on pure white)
+ * 3) Gentle 3x3 morphological closing/dilation to bridge tiny gaps between 7-segment bars
  */
-async function preprocessForLcdOcr(imageDataUrl: string): Promise<HTMLCanvasElement> {
+async function preprocessForLcdOcr(
+  imageDataUrl: string,
+  cropRatio: { x: number; y: number; w: number; h: number }
+): Promise<HTMLCanvasElement> {
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image();
     el.onload = () => resolve(el);
@@ -42,37 +48,66 @@ async function preprocessForLcdOcr(imageDataUrl: string): Promise<HTMLCanvasElem
     el.src = imageDataUrl;
   });
 
-  const maxW = 1000;
-  const scale = img.width > maxW ? maxW / img.width : 1;
-  const w = Math.max(1, Math.round(img.width * scale));
-  const h = Math.max(1, Math.round(img.height * scale));
+  const sx = Math.round(img.width * cropRatio.x);
+  const sy = Math.round(img.height * cropRatio.y);
+  const sw = Math.max(1, Math.round(img.width * cropRatio.w));
+  const sh = Math.max(1, Math.round(img.height * cropRatio.h));
+
+  // Scale up to ~640px wide so 7-segment bars are thick and crisp for Tesseract
+  const targetW = 640;
+  const targetH = Math.max(1, Math.round((sh / sw) * targetW));
 
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = targetW;
+  canvas.height = targetH;
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
 
-  ctx.drawImage(img, 0, 0, w, h);
-  const imgData = ctx.getImageData(0, 0, w, h);
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+  const imgData = ctx.getImageData(0, 0, targetW, targetH);
   const d = imgData.data;
 
-  // Compute average luminance for adaptive contrast boost
+  // Compute grayscale array and histogram-based adaptive threshold
+  const gray = new Uint8ClampedArray(targetW * targetH);
   let sum = 0;
-  const pixels = d.length / 4;
-  for (let i = 0; i < d.length; i += 4) {
-    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+    const lum = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+    gray[p] = lum;
     sum += lum;
   }
-  const mean = sum / Math.max(1, pixels);
+  const mean = sum / Math.max(1, gray.length);
+  // Dark LCD segments sit noticeably below the mean background gray
+  const threshold = Math.max(40, Math.min(200, mean * 0.76));
 
-  for (let i = 0; i < d.length; i += 4) {
-    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    // Increase contrast gently around the mean so dark LCD segments pop
-    const boosted = Math.max(0, Math.min(255, (lum - mean) * 1.9 + 140));
-    d[i] = boosted;
-    d[i + 1] = boosted;
-    d[i + 2] = boosted;
+  // Binary mask: 1 = dark segment (ink), 0 = background (paper)
+  const bin = new Uint8Array(targetW * targetH);
+  for (let p = 0; p < gray.length; p++) {
+    bin[p] = gray[p] < threshold ? 1 : 0;
+  }
+
+  // Gentle 1-pixel dilation to connect 7-segment LCD gaps (helps Tesseract see solid digits)
+  const dilated = new Uint8Array(bin.length);
+  for (let y = 1; y < targetH - 1; y++) {
+    for (let x = 1; x < targetW - 1; x++) {
+      const idx = y * targetW + x;
+      if (
+        bin[idx] ||
+        bin[idx - 1] ||
+        bin[idx + 1] ||
+        bin[idx - targetW] ||
+        bin[idx + targetW]
+      ) {
+        dilated[idx] = 1;
+      }
+    }
+  }
+
+  for (let p = 0, i = 0; p < dilated.length; p++, i += 4) {
+    const v = dilated[p] ? 0 : 255;
+    d[i] = v;
+    d[i + 1] = v;
+    d[i + 2] = v;
+    d[i + 3] = 255;
   }
 
   ctx.putImageData(imgData, 0, 0);
@@ -81,20 +116,31 @@ async function preprocessForLcdOcr(imageDataUrl: string): Promise<HTMLCanvasElem
 
 /**
  * Parse raw OCR text from a digital blood pressure monitor screen.
- * Typical monitors display 3 stacked numbers: Systolic (70–230), Diastolic (40–140), Pulse (40–180).
+ * Typical monitors display 3 stacked numbers: Systolic (75–220), Diastolic (40–140), Pulse (40–180).
  */
 export function parseBpNumbersFromText(rawText: string): OcrExtractionResult {
   const cleaned = rawText
-    .replace(/[Oo]/g, '0')
-    .replace(/[Il|]/g, '1')
+    .replace(/[OoQD]/g, '0')
+    .replace(/[Il|!]/g, '1')
+    .replace(/[Zz]/g, '2')
     .replace(/[Ss]/g, '5')
-    .replace(/[Bb]/g, '8');
+    .replace(/[Bb]/g, '8')
+    .replace(/[g]/g, '9');
 
-  const matches = cleaned.match(/\d{2,3}/g) || [];
-  const nums = matches.map((n) => parseInt(n, 10)).filter((n) => n >= 35 && n <= 240);
+  const lines = cleaned
+    .split(/\r?\n/)
+    .map((l) => l.match(/\d{2,3}/g) || [])
+    .filter((arr) => arr.length > 0)
+    .map((arr) => parseInt(arr[0], 10))
+    .filter((n) => n >= 35 && n <= 240);
+
+  const allMatches = (cleaned.match(/\d{2,3}/g) || [])
+    .map((n) => parseInt(n, 10))
+    .filter((n) => n >= 35 && n <= 240);
+
+  const nums = lines.length >= 2 ? lines : allMatches;
 
   if (nums.length >= 2) {
-    // Look for plausible systolic/diastolic pairs where systolic > diastolic
     const sysCandidate = nums.find((n) => n >= 75 && n <= 220) ?? null;
     if (sysCandidate !== null) {
       const sysIdx = nums.indexOf(sysCandidate);
@@ -128,15 +174,16 @@ export function parseBpNumbersFromText(rawText: string): OcrExtractionResult {
 }
 
 /**
- * Run on-device OCR using Tesseract.js (dynamically imported so initial load stays fast).
+ * Run multi-pass on-device OCR using Tesseract.js (dynamically imported so initial load stays fast).
+ * Pass 1: Center LCD crop (best for typical cuff photos where monitor screen is centered)
+ * Pass 2: Wider crop with sparse-text mode if Pass 1 didn't find all 3 numbers
  */
 export async function extractBpFromMonitorPhoto(
   imageDataUrl: string,
   onProgress?: (pct: number) => void
 ): Promise<OcrExtractionResult> {
   try {
-    const processedCanvas = await preprocessForLcdOcr(imageDataUrl);
-    const { createWorker } = await import('tesseract.js');
+    const { createWorker, PSM } = await import('tesseract.js');
     const worker = await createWorker('eng', 1, {
       logger: (m) => {
         if (m.status === 'recognizing text' && onProgress) {
@@ -145,11 +192,47 @@ export async function extractBpFromMonitorPhoto(
       },
     });
     await worker.setParameters({
-      tessedit_char_whitelist: '0123456789/ \n',
+      tessedit_char_whitelist: '0123456789\n ',
+      tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
     });
-    const { data } = await worker.recognize(processedCanvas);
+
+    // Pass 1: tight center LCD crop
+    const tightCanvas = await preprocessForLcdOcr(imageDataUrl, {
+      x: 0.28,
+      y: 0.14,
+      w: 0.44,
+      h: 0.56,
+    });
+    const pass1 = await worker.recognize(tightCanvas);
+    let best = parseBpNumbersFromText(pass1.data.text || '');
+
+    // Pass 2: broader crop with sparse text mode if Pass 1 missed pulse or numbers
+    if (best.confidence !== 'high') {
+      await worker.setParameters({
+        tessedit_char_whitelist: '0123456789\n ',
+        tessedit_pageseg_mode: PSM.SPARSE_TEXT,
+      });
+      const wideCanvas = await preprocessForLcdOcr(imageDataUrl, {
+        x: 0.15,
+        y: 0.08,
+        w: 0.7,
+        h: 0.72,
+      });
+      const pass2 = await worker.recognize(wideCanvas);
+      const result2 = parseBpNumbersFromText(pass2.data.text || '');
+
+      const score = (r: OcrExtractionResult) =>
+        (r.systolic !== null ? 1 : 0) +
+        (r.diastolic !== null ? 1 : 0) +
+        (r.pulse !== null ? 1 : 0);
+
+      if (score(result2) > score(best)) {
+        best = result2;
+      }
+    }
+
     await worker.terminate();
-    return parseBpNumbersFromText(data.text || '');
+    return best;
   } catch {
     return {
       systolic: null,

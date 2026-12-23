@@ -1,5 +1,105 @@
 import type { BloodPressureReading, BPStatus, TimeRange } from '../types';
 
+export type MetricRange = 'good' | 'elevated' | 'high' | 'low';
+
+export interface MetricRangeMeta {
+  range: MetricRange;
+  label: string;
+  badgeClass: string;
+  borderClass: string;
+}
+
+export function classifySystolic(val: number): MetricRangeMeta {
+  if (val < 90) {
+    return {
+      range: 'low',
+      label: 'Low',
+      badgeClass: 'bg-light-surface-container text-light-primary',
+      borderClass: 'border-light-primary',
+    };
+  }
+  if (val < 120) {
+    return {
+      range: 'good',
+      label: 'Good',
+      badgeClass: 'bg-light-secondary-container text-light-on-secondary-container',
+      borderClass: 'border-light-secondary',
+    };
+  }
+  if (val < 130) {
+    return {
+      range: 'elevated',
+      label: 'Elevated',
+      badgeClass: 'bg-light-tertiary-container text-light-on-tertiary-container',
+      borderClass: 'border-light-tertiary',
+    };
+  }
+  return {
+    range: 'high',
+    label: 'High',
+    badgeClass: 'bg-light-error-container text-light-on-error-container',
+    borderClass: 'border-light-error',
+  };
+}
+
+export function classifyDiastolic(val: number): MetricRangeMeta {
+  if (val < 60) {
+    return {
+      range: 'low',
+      label: 'Low',
+      badgeClass: 'bg-light-surface-container text-light-primary',
+      borderClass: 'border-light-primary',
+    };
+  }
+  if (val < 80) {
+    return {
+      range: 'good',
+      label: 'Good',
+      badgeClass: 'bg-light-secondary-container text-light-on-secondary-container',
+      borderClass: 'border-light-secondary',
+    };
+  }
+  if (val < 90) {
+    return {
+      range: 'elevated',
+      label: 'Elevated',
+      badgeClass: 'bg-light-tertiary-container text-light-on-tertiary-container',
+      borderClass: 'border-light-tertiary',
+    };
+  }
+  return {
+    range: 'high',
+    label: 'High',
+    badgeClass: 'bg-light-error-container text-light-on-error-container',
+    borderClass: 'border-light-error',
+  };
+}
+
+export function classifyPulse(val: number): MetricRangeMeta {
+  if (val < 55) {
+    return {
+      range: 'low',
+      label: 'Low',
+      badgeClass: 'bg-light-surface-container text-light-primary',
+      borderClass: 'border-light-primary',
+    };
+  }
+  if (val <= 100) {
+    return {
+      range: 'good',
+      label: 'Good',
+      badgeClass: 'bg-light-secondary-container text-light-on-secondary-container',
+      borderClass: 'border-light-secondary',
+    };
+  }
+  return {
+    range: 'high',
+    label: 'High',
+    badgeClass: 'bg-light-error-container text-light-on-error-container',
+    borderClass: 'border-light-error',
+  };
+}
+
 export function classifyBP(systolic: number, diastolic: number): BPStatus {
   if (systolic < 88 || diastolic < 55) return 'low';
   if (systolic >= 130 || diastolic >= 85) return 'elevated';

@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { resolveAvatarSrc, type BloodPressureReading, type Profile } from '../types';
-import { classifyBP, formatFullTimestamp, getStatusMeta } from '../utils/bp';
+import {
+  classifyBP,
+  classifyDiastolic,
+  classifyPulse,
+  classifySystolic,
+  formatFullTimestamp,
+  getStatusMeta,
+} from '../utils/bp';
 import {
   compressImageToDataUrl,
   extractBpFromMonitorPhoto,
@@ -190,6 +197,12 @@ export const QuickSnapView: React.FC<QuickSnapViewProps> = ({
 
   const previewStatus = hasValidNumbers ? classifyBP(sysNum, diaNum) : 'steady';
   const statusMeta = getStatusMeta(previewStatus);
+  const sysRange = !Number.isNaN(sysNum) && sysNum >= 50 && sysNum <= 260 ? classifySystolic(sysNum) : null;
+  const diaRange = !Number.isNaN(diaNum) && diaNum >= 30 && diaNum <= 180 ? classifyDiastolic(diaNum) : null;
+  const pulseRange =
+    pulseNum !== undefined && !Number.isNaN(pulseNum) && pulseNum >= 30 && pulseNum <= 220
+      ? classifyPulse(pulseNum)
+      : null;
 
   const handleSave = () => {
     if (!hasValidNumbers) {
@@ -432,9 +445,9 @@ export const QuickSnapView: React.FC<QuickSnapViewProps> = ({
                 </span>
               </header>
 
-              {/* Editable Extracted Numbers */}
+              {/* Editable Extracted Numbers with live Good / Elevated / High / Low range */}
               <div className="grid grid-cols-3 gap-gutter-sm bg-light-surface-container-low rounded-md p-3">
-                <label className="flex flex-col gap-1">
+                <label className="flex flex-col gap-1 items-center">
                   <span className="font-label text-label-sm text-light-on-surface-variant">
                     Systolic
                   </span>
@@ -448,16 +461,23 @@ export const QuickSnapView: React.FC<QuickSnapViewProps> = ({
                       setSystolic(e.target.value);
                       setFormError(null);
                     }}
-                    placeholder="118"
+                    placeholder="—"
                     aria-label="Systolic mmHg"
-                    className="w-full px-2 py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant font-mono text-mono-lg text-light-primary tabular-nums text-center focus:border-light-primary focus:ring-light-primary"
+                    className={`w-full px-2 py-1.5 rounded-sm bg-light-surface-container-lowest border-2 font-mono text-mono-lg text-light-primary tabular-nums text-center focus:border-light-primary focus:ring-light-primary placeholder:text-light-outline-variant ${
+                      sysRange ? sysRange.borderClass : 'border-light-outline-variant'
+                    }`}
                   />
                   <span className="font-label text-[11px] text-light-on-surface-variant text-center">
                     mmHg
                   </span>
+                  {sysRange && (
+                    <span className={`font-label text-[11px] px-2 py-0.5 rounded-full ${sysRange.badgeClass}`}>
+                      {sysRange.label}
+                    </span>
+                  )}
                 </label>
 
-                <label className="flex flex-col gap-1">
+                <label className="flex flex-col gap-1 items-center">
                   <span className="font-label text-label-sm text-light-on-surface-variant">
                     Diastolic
                   </span>
@@ -471,16 +491,23 @@ export const QuickSnapView: React.FC<QuickSnapViewProps> = ({
                       setDiastolic(e.target.value);
                       setFormError(null);
                     }}
-                    placeholder="76"
+                    placeholder="—"
                     aria-label="Diastolic mmHg"
-                    className="w-full px-2 py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant font-mono text-mono-lg text-light-secondary tabular-nums text-center focus:border-light-secondary focus:ring-light-secondary"
+                    className={`w-full px-2 py-1.5 rounded-sm bg-light-surface-container-lowest border-2 font-mono text-mono-lg text-light-secondary tabular-nums text-center focus:border-light-secondary focus:ring-light-secondary placeholder:text-light-outline-variant ${
+                      diaRange ? diaRange.borderClass : 'border-light-outline-variant'
+                    }`}
                   />
                   <span className="font-label text-[11px] text-light-on-surface-variant text-center">
                     mmHg
                   </span>
+                  {diaRange && (
+                    <span className={`font-label text-[11px] px-2 py-0.5 rounded-full ${diaRange.badgeClass}`}>
+                      {diaRange.label}
+                    </span>
+                  )}
                 </label>
 
-                <label className="flex flex-col gap-1">
+                <label className="flex flex-col gap-1 items-center">
                   <span className="font-label text-label-sm text-light-on-surface-variant">
                     Pulse
                   </span>
@@ -494,13 +521,20 @@ export const QuickSnapView: React.FC<QuickSnapViewProps> = ({
                       setPulse(e.target.value);
                       setFormError(null);
                     }}
-                    placeholder="72"
+                    placeholder="—"
                     aria-label="Pulse bpm"
-                    className="w-full px-2 py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant font-mono text-mono-lg text-light-tertiary tabular-nums text-center focus:border-light-tertiary focus:ring-light-tertiary"
+                    className={`w-full px-2 py-1.5 rounded-sm bg-light-surface-container-lowest border-2 font-mono text-mono-lg text-light-tertiary tabular-nums text-center focus:border-light-tertiary focus:ring-light-tertiary placeholder:text-light-outline-variant ${
+                      pulseRange ? pulseRange.borderClass : 'border-light-outline-variant'
+                    }`}
                   />
                   <span className="font-label text-[11px] text-light-on-surface-variant text-center">
                     bpm
                   </span>
+                  {pulseRange && (
+                    <span className={`font-label text-[11px] px-2 py-0.5 rounded-full ${pulseRange.badgeClass}`}>
+                      {pulseRange.label}
+                    </span>
+                  )}
                 </label>
               </div>
 
@@ -511,16 +545,16 @@ export const QuickSnapView: React.FC<QuickSnapViewProps> = ({
               )}
 
               {/* Phone Date & Time Auto-Fill */}
-              <div className="flex items-center justify-between gap-gutter-sm px-3 py-2.5 rounded-md bg-light-surface-container border border-light-outline-variant">
+              <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-md bg-light-surface-container border border-light-outline-variant">
                 <div className="flex items-center gap-gutter-xs shrink-0">
                   <span className="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">
                     schedule
                   </span>
-                  <span className="font-label text-label-sm text-light-on-surface">
-                    Phone Date &amp; Time
+                  <span className="font-label text-label-sm text-light-on-surface whitespace-nowrap">
+                    Date &amp; Time
                   </span>
                 </div>
-                <span className="font-mono text-mono-sm text-light-on-surface tabular-nums text-right">
+                <span className="font-mono text-mono-sm text-light-on-surface tabular-nums whitespace-nowrap">
                   {formatFullTimestamp(capturedAtIso)}
                 </span>
               </div>

@@ -15,7 +15,24 @@ export const ProfileSwitcher: React.FC<ProfileSwitcherProps> = ({
   onOpenManage,
 }) => {
   return (
-    <section aria-label="Family profiles" className="px-page-margin py-gutter-sm">
+    <section aria-label="Family profiles" className="px-page-margin py-gutter-sm flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-label text-label-sm text-light-on-surface-variant">
+          Family ({profiles.length}/{MAX_PROFILES})
+        </span>
+        <button
+          type="button"
+          onClick={onOpenManage}
+          aria-label={`Edit family names and avatars (${profiles.length} of ${MAX_PROFILES})`}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-primary font-label text-label-sm shrink-0 hover:bg-light-surface-container transition-colors duration-state-change ease-state-change active:scale-95"
+        >
+          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+            edit
+          </span>
+          <span>Edit names</span>
+        </button>
+      </div>
+
       <div className="flex items-center gap-gutter-sm overflow-x-auto no-scrollbar pb-1">
         {profiles.map((profile) => {
           const active = profile.id === activeProfileId;
@@ -44,20 +61,6 @@ export const ProfileSwitcher: React.FC<ProfileSwitcherProps> = ({
             </button>
           );
         })}
-
-        <button
-          type="button"
-          onClick={onOpenManage}
-          aria-label={`Customize family profiles (${profiles.length} of ${MAX_PROFILES})`}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm shrink-0 hover:bg-light-surface-container transition-colors duration-state-change ease-state-change active:scale-95"
-        >
-          <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-            {profiles.length < MAX_PROFILES ? 'person_add' : 'edit'}
-          </span>
-          <span className="tabular-nums">
-            Edit ({profiles.length}/{MAX_PROFILES})
-          </span>
-        </button>
       </div>
     </section>
   );
