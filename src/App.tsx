@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppHeader } from './components/AppHeader';
 import { BottomNav } from './components/BottomNav';
 import { CuffGuideView } from './components/CuffGuideView';
@@ -92,11 +92,57 @@ export const App: React.FC = () => {
     showToast('Family profiles updated!');
   };
 
+  // Sync Android hardware / navbar Back button with in-app navigation & modals
+  const navigateTo = useCallback((nextRoute: AppRoute) => {
+    setRoute((current) => {
+      if (current === nextRoute) return current;
+      if (nextRoute === 'home') {
+        window.history.replaceState({ route: 'home' }, '');
+      } else {
+        window.history.pushState({ route: nextRoute }, '');
+      }
+      return nextRoute;
+    });
+  }, []);
+
+  const openModal = useCallback((type: 'profiles' | 'reminders' | 'reading', reading?: BloodPressureReading) => {
+    window.history.pushState({ route, modal: type }, '');
+    if (type === 'profiles') setShowProfileManager(true);
+    if (type === 'reminders') setShowReminders(true);
+    if (type === 'reading' && reading) setSelectedReading(reading);
+  }, [route]);
+
+  const closeTopOverlayOrGoHome = useCallback(() => {
+    if (showProfileManager) {
+      setShowProfileManager(false);
+      return;
+    }
+    if (showReminders) {
+      setShowReminders(false);
+      return;
+    }
+    if (selectedReading) {
+      setSelectedReading(null);
+      return;
+    }
+    if (route !== 'home') {
+      setRoute('home');
+    }
+  }, [showProfileManager, showReminders, selectedReading, route]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      closeTopOverlayOrGoHome();
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [closeTopOverlayOrGoHome]);
+
   const handleSaveReading = (reading: BloodPressureReading) => {
     const next = [reading, ...readings];
     setReadings(next);
     saveReadings(next);
-    setRoute('home');
+    navigateTo('home');
     const name = activeProfile?.shortName ?? 'your';
     showToast(`Saved ${reading.systolic}/${reading.diastolic} to ${name}'s log!`);
   };
@@ -142,19 +188,19 @@ export const App: React.FC = () => {
       {route === 'snap' ? (
         <QuickSnapView
           activeProfile={activeProfile}
-          onBack={() => setRoute('home')}
+          onBack={() => navigateTo('home')}
           onSaveReading={handleSaveReading}
         />
       ) : route === 'guide' ? (
         <CuffGuideView
-          onBack={() => setRoute('home')}
-          onSnapClick={() => setRoute('snap')}
+          onBack={() => navigateTo('home')}
+          onSnapClick={() => navigateTo('snap')}
         />
       ) : (
         <div className="min-h-screen max-w-md mx-auto bg-light-surface flex flex-col justify-between pb-24">
           <div>
             <AppHeader
-              onOpenReminders={() => setShowReminders(true)}
+              onOpenReminders={() => openModal('reminders')}
               reminderEnabled={reminderSettings.enabled}
             />
 
@@ -162,29 +208,29 @@ export const App: React.FC = () => {
               profiles={profiles}
               activeProfileId={activeProfile.id}
               onSelectProfile={handleSelectProfile}
-              onOpenManage={() => setShowProfileManager(true)}
+              onOpenManage={() => openModal('profiles')}
             />
 
             {route === 'home' ? (
               <HomeView
                 activeProfile={activeProfile}
                 readings={activeProfileReadings}
-                onSnapClick={() => setRoute('snap')}
-                onGuideClick={() => setRoute('guide')}
-                onSeeAllClick={() => setRoute('logbook')}
-                onSelectReading={setSelectedReading}
+                onSnapClick={() => navigateTo('snap')}
+                onGuideClick={() => navigateTo('guide')}
+                onSeeAllClick={() => navigateTo('logbook')}
+                onSelectReading={(r) => openModal('reading', r)}
               />
             ) : (
               <LogbookView
                 activeProfile={activeProfile}
                 readings={activeProfileReadings}
-                onSelectReading={setSelectedReading}
+                onSelectReading={(r) => openModal('reading', r)}
                 onNotify={showToast}
               />
             )}
           </div>
 
-          <BottomNav activeRoute={route} onNavigate={setRoute} />
+          <BottomNav activeRoute={route} onNavigate={navigateTo} />
         </div>
       )}
 
