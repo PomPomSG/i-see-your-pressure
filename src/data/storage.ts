@@ -1,5 +1,9 @@
 import type { BloodPressureReading, Profile, ReminderSettings } from '../types';
-import { createSeedProfiles, createSeedReadings } from './seed';
+import {
+  createSeedProfiles,
+  createSeedReadings,
+  SEED_READING_ID_PATTERN,
+} from './seed';
 
 const DB_NAME = 'i_see_your_pressure_db';
 const DB_VERSION = 1;
@@ -9,6 +13,7 @@ const KEY_PROFILES = 'profiles';
 const KEY_READINGS = 'readings';
 const KEY_ACTIVE_PROFILE = 'activeProfileId';
 const KEY_REMINDER = 'reminderSettings';
+const KEY_PURGED_SAMPLES = 'purgedSampleReadings_v1';
 
 const LS_PREFIX = 'isyp_v1_';
 
@@ -77,16 +82,25 @@ export interface PersistedState {
 }
 
 export async function loadAppState(): Promise<PersistedState> {
-  const [profiles, readings, activeProfileId, reminderSettings] = await Promise.all([
+  const [profiles, readings, activeProfileId, reminderSettings, purgedSamples] = await Promise.all([
     kvGet<Profile[]>(KEY_PROFILES),
     kvGet<BloodPressureReading[]>(KEY_READINGS),
     kvGet<string>(KEY_ACTIVE_PROFILE),
     kvGet<ReminderSettings>(KEY_REMINDER),
+    kvGet<boolean>(KEY_PURGED_SAMPLES),
   ]);
 
   const resolvedProfiles =
     profiles && profiles.length > 0 ? profiles.slice(0, 4) : createSeedProfiles();
-  const resolvedReadings = readings ?? createSeedReadings();
+
+  let resolvedReadings = readings ?? createSeedReadings();
+  if (!purgedSamples) {
+    // One-time cleanup: remove old demo/sample readings while keeping every real user-captured reading
+    resolvedReadings = resolvedReadings.filter((r) => !SEED_READING_ID_PATTERN.test(r.id));
+    await kvSet(KEY_READINGS, resolvedReadings);
+    await kvSet(KEY_PURGED_SAMPLES, true);
+  }
+
   const resolvedActive =
     activeProfileId && resolvedProfiles.some((p) => p.id === activeProfileId)
       ? activeProfileId
@@ -124,16 +138,7 @@ export async function saveReminderSettings(settings: ReminderSettings): Promise<
   await kvSet(KEY_REMINDER, settings);
 }
 
-export async function resetToSampleData(): Promise<PersistedState> {
-  const profiles = createSeedProfiles();
-  const readings = createSeedReadings();
-  const activeProfileId = profiles[0].id;
-  const reminderSettings: ReminderSettings = { enabled: false, time: '18:00' };
-  await Promise.all([
-    saveProfiles(profiles),
-    saveReadings(readings),
-    saveActiveProfileId(activeProfileId),
-    saveReminderSettings(reminderSettings),
-  ]);
-  return { profiles, readings, activeProfileId, reminderSettings };
+export async function clearAllReadings(): Promise<void> {
+  await kvSet(KEY_READINGS, []);
+  await kvSet(KEY_PURGED_SAMPLES, true);
 }

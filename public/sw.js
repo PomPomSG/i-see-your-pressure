@@ -1,4 +1,4 @@
-const CACHE_NAME = 'isyp-v4';
+const CACHE_NAME = 'isyp-v5';
 const STATIC_ASSETS = [
   '/',
   '/manifest.webmanifest',

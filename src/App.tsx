@@ -9,8 +9,8 @@ import { QuickSnapView } from './components/QuickSnapView';
 import { ReadingDetailModal } from './components/ReadingDetailModal';
 import { RemindersModal } from './components/RemindersModal';
 import {
+  clearAllReadings,
   loadAppState,
-  resetToSampleData,
   saveActiveProfileId,
   saveProfiles,
   saveReadings,
@@ -113,15 +113,12 @@ export const App: React.FC = () => {
     saveReminderSettings(next);
   };
 
-  const handleResetSampleData = async () => {
-    const state = await resetToSampleData();
-    setProfiles(state.profiles);
-    setReadings(state.readings);
-    setActiveProfileId(state.activeProfileId);
-    setReminderSettings(state.reminderSettings);
+  const handleClearAllReadings = async () => {
+    await clearAllReadings();
+    setReadings([]);
     setShowReminders(false);
     setRoute('home');
-    showToast('Sample family data restored.');
+    showToast('All readings cleared.');
   };
 
   if (!ready || !activeProfile) {
@@ -205,7 +202,7 @@ export const App: React.FC = () => {
         <RemindersModal
           settings={reminderSettings}
           onUpdate={handleUpdateReminders}
-          onResetSampleData={handleResetSampleData}
+          onClearAllReadings={handleClearAllReadings}
           onClose={() => setShowReminders(false)}
         />
       )}

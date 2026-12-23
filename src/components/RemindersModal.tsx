@@ -1,19 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { ReminderSettings } from '../types';
 
 interface RemindersModalProps {
   settings: ReminderSettings;
   onUpdate: (next: ReminderSettings) => void;
-  onResetSampleData: () => void;
+  onClearAllReadings: () => void;
   onClose: () => void;
 }
 
 export const RemindersModal: React.FC<RemindersModalProps> = ({
   settings,
   onUpdate,
-  onResetSampleData,
+  onClearAllReadings,
   onClose,
 }) => {
+  const [confirmClear, setConfirmClear] = useState(false);
   return (
     <div
       className="fixed inset-0 z-40 bg-light-inverse-surface/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
@@ -83,13 +84,35 @@ export const RemindersModal: React.FC<RemindersModalProps> = ({
               Version v{__APP_VERSION__}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={onResetSampleData}
-            className="font-label text-label-sm text-light-primary hover:underline shrink-0"
-          >
-            Reset sample data
-          </button>
+          {confirmClear ? (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setConfirmClear(false)}
+                className="font-label text-label-sm text-light-on-surface-variant"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmClear(false);
+                  onClearAllReadings();
+                }}
+                className="px-2.5 py-1 rounded-full bg-light-error text-light-on-error font-label text-label-sm"
+              >
+                Confirm clear
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmClear(true)}
+              className="font-label text-label-sm text-light-error hover:underline shrink-0"
+            >
+              Clear all readings
+            </button>
+          )}
         </div>
 
         <button
