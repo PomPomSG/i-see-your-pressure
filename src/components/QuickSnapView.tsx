@@ -40,6 +40,7 @@ export const QuickSnapView: React.FC<QuickSnapViewProps> = ({
   const [capturedAtIso, setCapturedAtIso] = useState<string>(() => new Date().toISOString());
   const [ocrProgress, setOcrProgress] = useState<number>(0);
   const [ocrConfidence, setOcrConfidence] = useState<'high' | 'medium' | 'low'>('high');
+  const [ocrEngine, setOcrEngine] = useState<'gemini-vision' | 'tesseract-local' | null>(null);
 
   // Editable numbers for instant confirmation
   const [systolic, setSystolic] = useState<string>('118');
@@ -136,6 +137,7 @@ export const QuickSnapView: React.FC<QuickSnapViewProps> = ({
     setDiastolic(result.diastolic !== null ? String(result.diastolic) : '');
     setPulse(result.pulse !== null ? String(result.pulse) : '');
     setOcrConfidence(result.confidence);
+    setOcrEngine(result.engine ?? null);
     setStage('confirm');
   };
 
@@ -434,7 +436,9 @@ export const QuickSnapView: React.FC<QuickSnapViewProps> = ({
                   </h1>
                   <span className="font-body text-body-md text-light-on-surface-variant">
                     {photoDataUrl
-                      ? 'Tap any number to adjust if needed'
+                      ? ocrEngine === 'gemini-vision'
+                        ? 'Auto-read with Gemini Vision — tap to adjust'
+                        : 'Tap any number to adjust if needed'
                       : 'Check your numbers below'}
                   </span>
                 </div>

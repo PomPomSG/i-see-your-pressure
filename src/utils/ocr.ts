@@ -4,6 +4,7 @@ export interface OcrExtractionResult {
   pulse: number | null;
   confidence: 'high' | 'medium' | 'low';
   rawText: string;
+  engine?: 'gemini-vision' | 'tesseract-local';
 }
 
 /**
@@ -174,14 +175,79 @@ export function parseBpNumbersFromText(rawText: string): OcrExtractionResult {
 }
 
 /**
- * Run multi-pass on-device OCR using Tesseract.js (dynamically imported so initial load stays fast).
- * Pass 1: Center LCD crop (best for typical cuff photos where monitor screen is centered)
- * Pass 2: Wider crop with sparse-text mode if Pass 1 didn't find all 3 numbers
+ * Try server-side Gemini 2.5 Flash Vision via Netlify Function first (when online).
+ * Returns null if unavailable/unconfigured so the app falls back to local OCR.
+ */
+async function tryGeminiVision(imageDataUrl: string): Promise<OcrExtractionResult | null> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return null;
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 14000);
+
+  try {
+    const res = await fetch('/.netlify/functions/read-bp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageDataUrl }),
+      signal: controller.signal,
+    });
+
+    if (!res.ok) return null;
+
+    const data = (await res.json()) as {
+      systolic?: number | null;
+      diastolic?: number | null;
+      pulse?: number | null;
+      engine?: string;
+    };
+
+    const systolic = typeof data.systolic === 'number' ? data.systolic : null;
+    const diastolic = typeof data.diastolic === 'number' ? data.diastolic : null;
+    const pulse = typeof data.pulse === 'number' ? data.pulse : null;
+
+    if (systolic === null && diastolic === null && pulse === null) {
+      return null;
+    }
+
+    const confidence: 'high' | 'medium' | 'low' =
+      systolic !== null && diastolic !== null && pulse !== null
+        ? 'high'
+        : systolic !== null && diastolic !== null
+          ? 'medium'
+          : 'low';
+
+    return {
+      systolic,
+      diastolic,
+      pulse,
+      confidence,
+      rawText: '',
+      engine: 'gemini-vision',
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Extract BP numbers from a monitor photo:
+ * 1) Uses Gemini 2.5 Flash Vision via /.netlify/functions/read-bp when configured & online
+ * 2) Falls back to multi-pass on-device Tesseract.js LCD OCR when offline or unconfigured
  */
 export async function extractBpFromMonitorPhoto(
   imageDataUrl: string,
   onProgress?: (pct: number) => void
 ): Promise<OcrExtractionResult> {
+  const visionResult = await tryGeminiVision(imageDataUrl);
+  if (visionResult) {
+    if (onProgress) onProgress(100);
+    return visionResult;
+  }
+
   try {
     const { createWorker, PSM } = await import('tesseract.js');
     const worker = await createWorker('eng', 1, {
@@ -232,7 +298,7 @@ export async function extractBpFromMonitorPhoto(
     }
 
     await worker.terminate();
-    return best;
+    return { ...best, engine: 'tesseract-local' };
   } catch {
     return {
       systolic: null,
@@ -240,6 +306,7 @@ export async function extractBpFromMonitorPhoto(
       pulse: null,
       confidence: 'low',
       rawText: '',
+      engine: 'tesseract-local',
     };
   }
 }
