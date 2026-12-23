@@ -10,6 +10,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeRoute, onNavigate })
   const items: Array<{ id: AppRoute; label: string; icon: string }> = [
     { id: 'home', label: 'Home', icon: 'home' },
     { id: 'snap', label: 'Snap', icon: 'photo_camera' },
+    { id: 'guide', label: 'Guide', icon: 'menu_book' },
     { id: 'logbook', label: 'Logbook', icon: 'calendar_month' },
   ];
 

@@ -10,6 +10,7 @@ interface HomeViewProps {
   activeProfile: Profile;
   readings: BloodPressureReading[];
   onSnapClick: () => void;
+  onGuideClick: () => void;
   onSeeAllClick: () => void;
   onSelectReading: (reading: BloodPressureReading) => void;
 }
@@ -18,6 +19,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   activeProfile,
   readings,
   onSnapClick,
+  onGuideClick,
   onSeeAllClick,
   onSelectReading,
 }) => {
@@ -57,6 +59,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
             photo_camera
           </span>
           <span>Snap Monitor Now</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onGuideClick}
+          className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 rounded-full text-light-primary font-label text-label-sm hover:bg-light-surface-container transition-colors duration-state-change ease-state-change"
+        >
+          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+            help
+          </span>
+          <span>How to strap cuff properly</span>
         </button>
       </section>
 

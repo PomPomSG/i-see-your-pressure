@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppHeader } from './components/AppHeader';
 import { BottomNav } from './components/BottomNav';
+import { CuffGuideView } from './components/CuffGuideView';
 import { HomeView } from './components/HomeView';
 import { LogbookView } from './components/LogbookView';
 import { ProfileManagerModal } from './components/ProfileManagerModal';
@@ -144,6 +145,11 @@ export const App: React.FC = () => {
           onBack={() => setRoute('home')}
           onSaveReading={handleSaveReading}
         />
+      ) : route === 'guide' ? (
+        <CuffGuideView
+          onBack={() => setRoute('home')}
+          onSnapClick={() => setRoute('snap')}
+        />
       ) : (
         <div className="min-h-screen max-w-md mx-auto bg-light-surface flex flex-col justify-between pb-24">
           <div>
@@ -164,6 +170,7 @@ export const App: React.FC = () => {
                 activeProfile={activeProfile}
                 readings={activeProfileReadings}
                 onSnapClick={() => setRoute('snap')}
+                onGuideClick={() => setRoute('guide')}
                 onSeeAllClick={() => setRoute('logbook')}
                 onSelectReading={setSelectedReading}
               />

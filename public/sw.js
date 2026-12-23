@@ -1,4 +1,4 @@
-const CACHE_NAME = 'isyp-v5';
+const CACHE_NAME = 'isyp-v6';
 const STATIC_ASSETS = [
   '/',
   '/manifest.webmanifest',
@@ -10,6 +10,10 @@ const STATIC_ASSETS = [
   '/images/avatar_leo.jpg',
   '/images/mascot_heart.jpg',
   '/images/bp_monitor_photo.jpg',
+  '/images/cuff_step1_arm.jpg',
+  '/images/cuff_step2_tube.jpg',
+  '/images/cuff_step3_heart_level.jpg',
+  '/images/cuff_step4_snap.jpg',
 ];
 
 self.addEventListener('install', (event) => {

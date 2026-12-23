@@ -4,7 +4,7 @@ export type BPStatus = 'steady' | 'elevated' | 'low';
 
 export type TimeRange = 'day' | 'week' | 'month' | 'year';
 
-export type AppRoute = 'home' | 'snap' | 'logbook';
+export type AppRoute = 'home' | 'snap' | 'guide' | 'logbook';
 
 export interface Profile {
   id: string; // max 4 profiles enforced
